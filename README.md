@@ -1,43 +1,16 @@
-# RINDEV Bakong Background Worker
+# RINDEV Bakong Worker (Web Service)
 
-Node.js + BullMQ worker for processing RINDEV Bakong transaction-check jobs.
+This worker runs as a Render Web Service (not a Background Worker). The RINDEV Master Backend calls it over authenticated HTTPS.
 
-## Features
-- BullMQ queue consumer (no public HTTP port).
-- Configurable Bakong endpoint, bearer token, timeout, and retry-aware HTTP errors.
-- Shared BullMQ queue rate limiter for workers consuming the same Redis queue.
-- Optional PostgreSQL persistence.
-- Graceful SIGTERM/SIGINT shutdown.
-- Environment-based configuration; no credentials committed.
+## Endpoints
+- GET /health — checks PostgreSQL.
+- POST /internal/verify — internal endpoint; requires x-rindev-worker-secret.
 
-## Job contract
-The Master API enqueues jobs to `rindev-transactions` (or `QUEUE_NAME`). Example payload:
-```json
-{ "md5": "transaction-md5", "type": "verify_khqr" }
-```
-Allowed types: `verify_khqr`, `check_status`. Both currently call `BAKONG_VERIFY_PATH`; implement/configure a separate official status-check endpoint before using a distinct Bakong status API.
+## Environment
+Set DATABASE_URL (Neon pooled URL), PGSSL=true, INTERNAL_WORKER_SECRET (same value as Master), BAKONG_API_URL, BAKONG_API_TOKEN, BAKONG_VERIFY_PATH, and WORKER_ID. Never commit real credentials.
 
-Use a deterministic BullMQ `jobId` from the Master API for idempotent enqueueing. Results are persisted using the BullMQ job ID.
+## Render
+Create a Web Service from this repository, branch main, build command npm install, start command npm start, health check /health.
 
-## Local run
-1. Use Node.js 20 or newer.
-2. Copy `.env.example` to `.env` and fill in valid Redis, PostgreSQL, and Bakong credentials.
-3. Run `npm install` then `npm start`.
-
-## Render deployment
-Create two Background Worker services from this same repository and branch:
-- `rindev-worker-1` with `WORKER_ID=worker-1`
-- `rindev-worker-2` with `WORKER_ID=worker-2`
-
-Both must use the same `REDIS_URL`, `QUEUE_NAME`, `BAKONG_RATE_LIMIT_MAX`, and `BAKONG_RATE_LIMIT_DURATION_MS`. Configure the Key Value broker with `noeviction`.
-
-Build command: `npm ci`
-Start command: `npm start`
-
-Required environment variables: `REDIS_URL`, `BAKONG_API_URL`, `BAKONG_API_TOKEN`. See `.env.example` for optional settings.
-
-## Production notes
-- Confirm the exact Bakong endpoint, request payload, authentication method, and permitted request quota for your integration before production use.
-- The default limiter is configurable and conservative; set it to the quota Bakong confirms for your account.
-- This worker is not the public API. A separate Master API must authenticate customers, validate requests, enqueue jobs, and expose results/webhooks.
-- Configure PostgreSQL for durable transaction records in production.
+## Notes
+The worker writes the raw Bakong verification response and request metadata to rindev.bakong_logs. It intentionally does not set transactions.status to paid; integrate and validate Bakong's official success response semantics before doing so. Render Free services may sleep, and Master should retry safely.
