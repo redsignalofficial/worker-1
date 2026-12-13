@@ -22,7 +22,7 @@ Use a deterministic BullMQ `jobId` from the Master API for idempotent enqueueing
 ## Local run
 1. Use Node.js 20 or newer.
 2. Copy `.env.example` to `.env` and fill in valid Redis, PostgreSQL, and Bakong credentials.
-3. Run `npm ci` then `npm start`.
+3. Run `npm install` then `npm start`.
 
 ## Render deployment
 Create two Background Worker services from this same repository and branch:
