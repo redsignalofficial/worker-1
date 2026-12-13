@@ -1,7 +1,7 @@
 const DEFAULT_TIMEOUT_MS = 10_000;
 
 function normalizeBaseUrl(value) {
-  return String(value || "").replace(/\\/+$/, "");
+  return String(value || "").replace(/\/+$/, "");
 }
 
 async function verifyTransaction({ md5 }) {
